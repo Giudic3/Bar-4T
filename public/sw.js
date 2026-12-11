@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bar4torri-pos-offline-v17';
+const CACHE_NAME = 'bar4torri-pos-offline-v18';
 const CORE_ASSETS = [
   './',
   './index.html',
