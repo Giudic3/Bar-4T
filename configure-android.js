@@ -56,8 +56,8 @@ if (!fs.existsSync(keystoreFile)) {
 if (fs.existsSync(appGradlePath)) {
   let gradle = fs.readFileSync(appGradlePath, 'utf8');
   const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || '0', 10);
-  const versionCode = runNum > 0 ? (170 + runNum) : (Math.floor(Date.now() / 60000) - 29000000);
-  const versionName = runNum > 0 ? `1.7.${runNum}` : '1.7.0';
+  const versionCode = runNum > 0 ? (180 + runNum) : (Math.floor(Date.now() / 60000) - 29000000);
+  const versionName = runNum > 0 ? `1.8.${runNum}` : '1.8.0';
 
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]+"/, `versionName "${versionName}"`);
@@ -389,6 +389,45 @@ public class NativeFilePlugin extends Plugin {
             call.resolve();
         } catch (Exception e) {
             call.reject("Errore condivisione file: " + e.getMessage(), e);
+        }
+    }
+
+    @PluginMethod
+    public void openWhatsApp(PluginCall call) {
+        String phone = call.getString("phone", "").trim();
+        String text = call.getString("text", "");
+
+        try {
+            String encodedText = Uri.encode(text);
+            String url = phone.isEmpty()
+                    ? "https://api.whatsapp.com/send?text=" + encodedText
+                    : "https://api.whatsapp.com/send?phone=" + Uri.encode(phone) + "&text=" + encodedText;
+            Uri uri = Uri.parse(url);
+
+            Intent waIntent = new Intent(Intent.ACTION_VIEW, uri);
+            waIntent.setPackage("com.whatsapp");
+            waIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                getContext().startActivity(waIntent);
+                call.resolve();
+                return;
+            } catch (Exception ignored) {}
+
+            Intent waBizIntent = new Intent(Intent.ACTION_VIEW, uri);
+            waBizIntent.setPackage("com.whatsapp.w4b");
+            waBizIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                getContext().startActivity(waBizIntent);
+                call.resolve();
+                return;
+            } catch (Exception ignored) {}
+
+            Intent fallbackIntent = new Intent(Intent.ACTION_VIEW, uri);
+            fallbackIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(fallbackIntent);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Impossibile aprire WhatsApp: " + e.getMessage(), e);
         }
     }
 }
