@@ -378,7 +378,7 @@ table { border-collapse: collapse; }
               <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
               <span>Locale su Telefono (Offline)</span>
             </span>
-            <span class="px-2 py-0.5 rounded-full bg-slate-800 text-amber-300 font-bold">v1.7.0</span>
+            <span class="px-2 py-0.5 rounded-full bg-slate-800 text-amber-300 font-bold">v1.8.0</span>
             <span id="nfcSupportBadge" class="hidden sm:inline text-slate-400"></span>
           </div>
         </div>
@@ -430,6 +430,16 @@ table { border-collapse: collapse; }
 
     <!-- TAB 2: TESSERE & RICARICHE -->
     <section id="view-cards" class="hidden space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span>📲</span>
+          <span><b>Avviso WhatsApp Saldo Basso (≤ € 5,00):</b> avvisa i soci quando il credito scende a € 5,00 o meno.</span>
+        </div>
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 cursor-pointer font-bold text-emerald-300">
+          <input id="autoWaLowBalanceToggle" type="checkbox" onchange="toggleAutoWaLowBalance(this.checked)" />
+          <span>Apri WhatsApp in automatico all'incasso</span>
+        </label>
+      </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between gap-3">
           <div>
@@ -818,6 +828,10 @@ table { border-collapse: collapse; }
           <p id="ncNfcHint" class="hidden text-xs text-emerald-400 mt-1">Avvicina ora la tessera NFC nuova al retro del telefono...</p>
         </div>
         <div>
+          <label class="text-xs text-slate-400">Numero WhatsApp Socio (opzionale)</label>
+          <input id="ncPhone" type="tel" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-mono text-xs" placeholder="Es. 333 1234567" />
+        </div>
+        <div>
           <label class="text-xs text-slate-400">Credito Iniziale (€)</label>
           <input id="ncBalance" type="number" step="0.50" value="10" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2" />
         </div>
@@ -828,7 +842,7 @@ table { border-collapse: collapse; }
 
   <!-- MODAL: SCHEDA SOCIO & RICARICA -->
   <div id="cardDetailModal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-3">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-4 space-y-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-4 space-y-3 max-h-[92vh] overflow-y-auto">
       <div class="flex justify-between items-center">
         <div>
           <h3 id="cdHolder" class="font-bold text-lg"></h3>
@@ -836,10 +850,19 @@ table { border-collapse: collapse; }
         </div>
         <button onclick="document.getElementById('cardDetailModal').classList.add('hidden')" class="w-8 h-8 rounded-lg bg-slate-800">✕</button>
       </div>
-      <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 text-center">
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-center space-y-1">
         <div class="text-xs text-slate-400">Saldo Attuale</div>
-        <div id="cdBalance" class="text-3xl font-black text-emerald-400 mt-1">€ 0,00</div>
+        <div id="cdBalance" class="text-3xl font-black text-emerald-400">€ 0,00</div>
+        <div id="cdLowBalanceBanner" class="hidden text-xs font-bold text-amber-300 pt-1">⚠️ Credito residuo pari o inferiore a € 5,00</div>
       </div>
+      <div>
+        <label class="text-xs text-slate-400">Numero WhatsApp Socio</label>
+        <div class="flex gap-2 mt-1">
+          <input id="cdPhone" type="tel" placeholder="Es. 333 1234567" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-mono text-xs" />
+          <button onclick="saveCurrentCardPhone()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700">💾 Salva Tel.</button>
+        </div>
+      </div>
+      <button id="cdWhatsAppBtn" onclick="sendWhatsAppLowBalanceForCurrent()" class="w-full py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-sm font-bold">📲 Invia Avviso Saldo su WhatsApp</button>
       <div>
         <div class="text-xs text-slate-400 mb-2">Ricarica Rapida</div>
         <div class="grid grid-cols-4 gap-2">
@@ -1050,6 +1073,23 @@ table { border-collapse: collapse; }
         gain.gain.setValueAtTime(0.15, ctx.currentTime);
         osc.start();
         osc.stop(ctx.currentTime + (ok ? 0.14 : 0.3));
+      } catch {}
+    }
+
+    function beepLowBalance() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [880, 660].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.type = 'triangle';
+          osc.frequency.value = freq;
+          const t0 = ctx.currentTime + idx * 0.16;
+          gain.gain.setValueAtTime(0.16, t0);
+          osc.start(t0);
+          osc.stop(t0 + 0.14);
+        });
       } catch {}
     }
 
@@ -1387,42 +1427,126 @@ table { border-collapse: collapse; }
         timestamp: new Date().toISOString()
       });
       saveLocal();
-      beep(true);
+      const isLowBalance = Number(card.balance) <= 5.00;
+      if (isLowBalance) {
+        beepLowBalance();
+      } else {
+        beep(true);
+      }
       clearCart();
       renderAll();
-      box.className = 'p-3 rounded-xl text-sm bg-emerald-500/20 border border-emerald-500/40 text-emerald-200';
-      box.innerHTML = `<b>✅ Pagamento riuscito (${method})!</b><br/>${card.holder} • Addebitati ${fmtEur(total)}<br/>Nuovo saldo: <b>${fmtEur(card.balance)}</b>`;
-      setTimeout(() => closeScanModal(), 1500);
+
+      if (isLowBalance) {
+        box.className = 'p-3 rounded-xl text-sm bg-amber-500/20 border border-amber-500/40 text-amber-200 space-y-2';
+        box.innerHTML = `
+          <div><b>✅ Pagamento riuscito (${method})!</b><br/>${card.holder} • Addebitati ${fmtEur(total)}<br/>Nuovo saldo: <b class="text-amber-300">${fmtEur(card.balance)}</b></div>
+          <div class="bg-slate-950/70 border border-amber-500/30 rounded-xl p-2.5 text-xs space-y-2">
+            <div class="font-bold text-amber-300">⚠️ Credito residuo ≤ € 5,00! Avvisa il socio su WhatsApp:</div>
+            <div class="flex gap-2">
+              <button onclick="sendWhatsAppLowBalanceByUid('${card.uid}')" class="flex-1 py-2 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs">📲 Avvisa via WhatsApp</button>
+              <button onclick="closeScanModal()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">Chiudi</button>
+            </div>
+          </div>`;
+        if (isAutoWaLowBalanceEnabled()) {
+          setTimeout(() => sendWhatsAppLowBalanceByUid(card.uid), 650);
+        }
+      } else {
+        box.className = 'p-3 rounded-xl text-sm bg-emerald-500/20 border border-emerald-500/40 text-emerald-200';
+        box.innerHTML = `<b>✅ Pagamento riuscito (${method})!</b><br/>${card.holder} • Addebitati ${fmtEur(total)}<br/>Nuovo saldo: <b>${fmtEur(card.balance)}</b>`;
+        setTimeout(() => closeScanModal(), 1500);
+      }
+    }
+
+    // ===== WHATSAPP LOW-BALANCE NOTIFICATIONS (<= € 5,00) =====
+    const AUTO_WA_KEY = 'bar4torri_auto_wa_low_balance';
+
+    function isAutoWaLowBalanceEnabled() {
+      return localStorage.getItem(AUTO_WA_KEY) === '1';
+    }
+
+    function toggleAutoWaLowBalance(enabled) {
+      localStorage.setItem(AUTO_WA_KEY, enabled ? '1' : '0');
+    }
+
+    function normalizeWhatsAppPhone(raw) {
+      let digits = String(raw || '').replace(/[^0-9+]/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('+')) digits = digits.slice(1);
+      if (digits.startsWith('00')) digits = digits.slice(2);
+      if (digits.length === 10 && digits.startsWith('3')) {
+        digits = '39' + digits;
+      }
+      return digits;
+    }
+
+    async function sendWhatsAppLowBalanceByUid(uid) {
+      const card = state.cards.find(c => c.uid === uid);
+      if (!card) return;
+      const phone = normalizeWhatsAppPhone(card.phone || '');
+      const text = `Ciao ${card.holder}, ti avvisiamo che il credito residuo sulla tua tessera Bar 4 Torri (${card.uid}) è di ${fmtEur(card.balance)}. Passa pure alla cassa per ricaricarla quando vuoi! ☕🍹`;
+
+      const nativeFile = getNativeFilePlugin();
+      if (nativeFile && nativeFile.openWhatsApp) {
+        try {
+          await nativeFile.openWhatsApp({ phone, text });
+          return;
+        } catch (err) {
+          console.warn('Fallback web WhatsApp:', err);
+        }
+      }
+
+      const encoded = encodeURIComponent(text);
+      const waUrl = phone
+        ? `https://api.whatsapp.com/send?phone=${encodeURIComponent(phone)}&text=${encoded}`
+        : `https://api.whatsapp.com/send?text=${encoded}`;
+      window.open(waUrl, '_blank') || (window.location.href = waUrl);
+    }
+
+    function sendWhatsAppLowBalanceForCurrent() {
+      if (!activeCardUid) return;
+      sendWhatsAppLowBalanceByUid(activeCardUid);
     }
 
     // ===== CARDS =====
     function renderCards() {
+      const autoWaEl = document.getElementById('autoWaLowBalanceToggle');
+      if (autoWaEl) autoWaEl.checked = isAutoWaLowBalanceEnabled();
+
       const q = (document.getElementById('cardSearch').value || '').toLowerCase();
-      const filtered = state.cards.filter(c => c.holder.toLowerCase().includes(q) || c.uid.toLowerCase().includes(q));
-      document.getElementById('cardsList').innerHTML = filtered.map(c => `
-        <div class="bg-slate-950 border ${c.active ? 'border-slate-800' : 'border-rose-500/40'} rounded-xl p-3.5 flex flex-col justify-between gap-3">
+      const filtered = state.cards.filter(c => c.holder.toLowerCase().includes(q) || c.uid.toLowerCase().includes(q) || String(c.phone || '').toLowerCase().includes(q));
+      document.getElementById('cardsList').innerHTML = filtered.map(c => {
+        const isLow = Number(c.balance) <= 5.00;
+        return `
+        <div class="bg-slate-950 border ${!c.active ? 'border-rose-500/40' : isLow ? 'border-amber-500/40' : 'border-slate-800'} rounded-xl p-3.5 flex flex-col justify-between gap-3">
           <div class="flex justify-between items-start gap-2">
             <div>
               <div class="font-bold">${c.holder}</div>
               <div class="text-xs font-mono text-slate-400">${c.uid}</div>
+              ${c.phone ? `<div class="text-[11px] font-mono text-emerald-300 mt-0.5">📲 ${c.phone}</div>` : ''}
             </div>
-            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${c.active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${c.active ? (c.type || 'NFC+QR') : 'BLOCCATA'}</span>
+            <div class="flex flex-wrap gap-1">
+              ${isLow ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300">⚠️ ≤ €5</span>` : ''}
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${c.active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${c.active ? (c.type || 'NFC+QR') : 'BLOCCATA'}</span>
+            </div>
           </div>
-          <div class="flex items-center justify-between">
-            <div class="text-xl font-black text-emerald-400">${fmtEur(c.balance)}</div>
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xl font-black ${isLow ? 'text-amber-400' : 'text-emerald-400'}">${fmtEur(c.balance)}</div>
             <div class="flex gap-1.5">
+              ${isLow ? `<button onclick="sendWhatsAppLowBalanceByUid('${c.uid}')" title="Avvisa su WhatsApp" class="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold">📲 WA</button>` : ''}
               <button onclick="openQrPass('${c.uid}')" class="px-2.5 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 text-xs font-bold">📱 QR</button>
               <button onclick="openCardDetail('${c.uid}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold">Gestisci</button>
               <button onclick="deleteCardByUid('${c.uid}')" title="Elimina tessera" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold">🗑️</button>
             </div>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function openNewCardModal() {
       document.getElementById('ncHolder').value = '';
       document.getElementById('ncUid').value = '';
+      document.getElementById('ncPhone').value = '';
       document.getElementById('ncBalance').value = '10';
       document.getElementById('ncNfcHint').classList.add('hidden');
       document.getElementById('newCardModal').classList.remove('hidden');
@@ -1468,11 +1592,12 @@ table { border-collapse: collapse; }
     function createNewCard() {
       const holder = document.getElementById('ncHolder').value.trim();
       const uid = document.getElementById('ncUid').value.trim().toUpperCase();
+      const phone = document.getElementById('ncPhone').value.trim();
       const balance = Number(document.getElementById('ncBalance').value || 0);
       if (!holder || !uid) return alert('Inserisci nome socio e codice UID/QR');
       if (state.cards.some(c => c.uid === uid)) return alert('Questa tessera è già registrata');
       const type = uid.startsWith('QR-') ? 'QR' : 'NFC+QR';
-      state.cards.push({ uid, holder, balance, active: true, type });
+      state.cards.push({ uid, holder, phone, balance, active: true, type });
       if (balance > 0) {
         state.transactions.unshift({
           id: 'tx_' + Date.now(), type: 'topup', uid, holder, amount: balance,
@@ -1488,12 +1613,35 @@ table { border-collapse: collapse; }
       const card = state.cards.find(c => c.uid === uid);
       if (!card) return;
       activeCardUid = uid;
+      const isLow = Number(card.balance) <= 5.00;
       document.getElementById('cdHolder').textContent = card.holder;
       document.getElementById('cdUid').textContent = card.uid;
-      document.getElementById('cdBalance').textContent = fmtEur(card.balance);
+      const balEl = document.getElementById('cdBalance');
+      balEl.textContent = fmtEur(card.balance);
+      balEl.className = `text-3xl font-black ${isLow ? 'text-amber-400' : 'text-emerald-400'}`;
+      document.getElementById('cdLowBalanceBanner').classList.toggle('hidden', !isLow);
+      document.getElementById('cdPhone').value = card.phone || '';
+      const waBtn = document.getElementById('cdWhatsAppBtn');
+      if (isLow) {
+        waBtn.className = 'w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-black shadow';
+        waBtn.textContent = '📲 Avvisa Saldo Basso (≤ € 5,00) su WhatsApp';
+      } else {
+        waBtn.className = 'w-full py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-sm font-bold';
+        waBtn.textContent = '📲 Invia Promemoria Saldo su WhatsApp';
+      }
       document.getElementById('cdToggleStatusBtn').textContent = card.active ? '🔒 Blocca Tessera' : '🔓 Sblocca Tessera';
       document.getElementById('customTopupAmt').value = '';
       document.getElementById('cardDetailModal').classList.remove('hidden');
+    }
+
+    function saveCurrentCardPhone() {
+      const card = state.cards.find(c => c.uid === activeCardUid);
+      if (!card) return;
+      card.phone = document.getElementById('cdPhone').value.trim();
+      saveLocal();
+      beep(true);
+      renderAll();
+      alert(card.phone ? `Numero WhatsApp salvato per ${card.holder}: ${card.phone}` : `Numero WhatsApp rimosso per ${card.holder}`);
     }
 
     function topupCurrentCard(amount) {
@@ -2412,10 +2560,10 @@ table { border-collapse: collapse; }
         const info = await livePlugin.getBundleInfo();
         if (info && info.isLiveActive) {
           badge.className = 'px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold';
-          badge.textContent = `v1.7.0 • Live (${info.updatedAt || 'Attivo'})`;
+          badge.textContent = `v1.8.0 • Live (${info.updatedAt || 'Attivo'})`;
           if (resetBtn) resetBtn.classList.remove('hidden');
         } else {
-          badge.textContent = 'v1.7.0 • Integrata APK';
+          badge.textContent = 'v1.8.0 • Integrata APK';
           if (resetBtn) resetBtn.classList.add('hidden');
         }
       } catch {}
